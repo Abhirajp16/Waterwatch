@@ -1,0 +1,23 @@
+# Render blueprint: deploys the FastAPI backend as a free web service.
+# Push to `main` -> Render auto-redeploys -> changes are live for every
+# phone that talks to this URL (no APK update needed for server-side changes).
+services:
+  - type: web
+    name: waterwatch
+    runtime: python
+    plan: free
+    rootDir: backend
+    region: singapore
+    # Build fails if the test suite fails - the app never ships broken.
+    buildCommand: pip install -r requirements.txt && python -m pytest -q
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: DEMO_MODE
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: MAX_UPLOAD_MB
+        value: "8"

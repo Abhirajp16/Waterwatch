@@ -5,7 +5,7 @@ pydantic[email]==2.10.4
 python-multipart==0.0.20
 PyJWT==2.10.1
 python-dotenv==1.0.1
-hdbcli==2.20.21
-sqlalchemy-hana==0.4.1
+hdbcli==2.30.32
+sqlalchemy-hana==5.0.0
 httpx==0.28.1
 pytest==8.3.4
