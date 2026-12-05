@@ -116,7 +116,31 @@ Re-run the pytest suite against HANA after plugging in credentials to confirm pa
 - Android: `INTERNET` + location permissions declared in `AndroidManifest.xml`;
   cleartext HTTP enabled for LAN dev (use HTTPS in production)
 
-## 7. Troubleshooting
+## 7. Cloud deployment (live)
+
+The backend is deployed on **Render** (free tier) so it works from any
+network — no same-Wi-Fi requirement:
+
+| | |
+|---|---|
+| **Live API + admin** | https://waterwatch-6riz.onrender.com (dashboard: `/admin`) |
+| **Source** | https://github.com/Abhirajp16/Waterwatch (private) |
+| **Deploy trigger** | push to `main` → Render redeploys automatically; the build runs the full test suite and **fails if any test fails** |
+| **Free tier notes** | service sleeps after ~15 min idle (first request wakes it, up to ~60 s — the app shows a wake-up message); disk is ephemeral, so demo data is re-seeded on each fresh deploy |
+| **APK** | built with `API_BASE_URL=https://waterwatch-6riz.onrender.com` and LAN fallbacks for local development |
+
+### Pushing an update
+
+```powershell
+git add -A
+git commit -m "what changed"
+git push        # Render redeploys automatically (server-side changes reach all phones instantly)
+```
+
+Server-side changes (API, admin dashboard, rules) need **no APK update**.
+UI changes in `mobile/` still need a rebuild + reinstall of the APK.
+
+## 8. Troubleshooting
 
 | Symptom | Fix |
 |---|---|

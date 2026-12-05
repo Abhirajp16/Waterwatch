@@ -51,9 +51,11 @@ class ApiClient {
         // unreachable - try the next candidate
       }
     }
-    // Nothing answered the probe; keep the configured order so the real
-    // request produces the usual "cannot reach" error message.
+    // Nothing answered the probe (e.g. the service is asleep and cold
+    // starting). Cache anyway so we don't pay the probe penalty on every
+    // request - a failed real request invalidates and re-probes.
     AppConstants.activeBaseUrl = AppConstants.apiBaseCandidates.first;
+    _resolvedBase = true;
   }
 
   void _invalidateBase() => _resolvedBase = false;
@@ -131,11 +133,15 @@ class ApiClient {
     try {
       final res = await http
           .get(_uri(path, query), headers: _headers(auth: auth))
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 60));
       return _handle(res);
     } on TimeoutException {
       _invalidateBase();
-      throw ApiException(0, 'Request timed out. Please try again.');
+      throw ApiException(
+        0,
+        'Request timed out - the first launch can take up to a minute while '
+        'the server wakes up. Please try again.',
+      );
     } on SocketException {
       _invalidateBase();
       throw ApiException(0, 'Cannot reach ${AppConstants.activeBaseUrl} - is the backend running?');
@@ -158,11 +164,15 @@ class ApiClient {
             headers: _headers(auth: auth),
             body: jsonEncode(body ?? {}),
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 60));
       return _handle(res);
     } on TimeoutException {
       _invalidateBase();
-      throw ApiException(0, 'Request timed out. Please try again.');
+      throw ApiException(
+        0,
+        'Request timed out - the first launch can take up to a minute while '
+        'the server wakes up. Please try again.',
+      );
     } on SocketException {
       _invalidateBase();
       throw ApiException(0, 'Cannot reach ${AppConstants.activeBaseUrl} - is the backend running?');
@@ -176,11 +186,15 @@ class ApiClient {
     try {
       final res = await http
           .put(_uri(path), headers: _headers(auth: auth), body: jsonEncode(body ?? {}))
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 60));
       return _handle(res);
     } on TimeoutException {
       _invalidateBase();
-      throw ApiException(0, 'Request timed out. Please try again.');
+      throw ApiException(
+        0,
+        'Request timed out - the first launch can take up to a minute while '
+        'the server wakes up. Please try again.',
+      );
     } on SocketException {
       _invalidateBase();
       throw ApiException(0, 'Cannot reach ${AppConstants.activeBaseUrl} - is the backend running?');
@@ -194,11 +208,15 @@ class ApiClient {
     try {
       final res = await http
           .patch(_uri(path), headers: _headers(auth: auth), body: jsonEncode(body ?? {}))
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 60));
       return _handle(res);
     } on TimeoutException {
       _invalidateBase();
-      throw ApiException(0, 'Request timed out. Please try again.');
+      throw ApiException(
+        0,
+        'Request timed out - the first launch can take up to a minute while '
+        'the server wakes up. Please try again.',
+      );
     } on SocketException {
       _invalidateBase();
       throw ApiException(0, 'Cannot reach ${AppConstants.activeBaseUrl} - is the backend running?');
@@ -212,11 +230,15 @@ class ApiClient {
     try {
       final res = await http
           .delete(_uri(path, query), headers: _headers(auth: auth))
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 60));
       return _handle(res);
     } on TimeoutException {
       _invalidateBase();
-      throw ApiException(0, 'Request timed out. Please try again.');
+      throw ApiException(
+        0,
+        'Request timed out - the first launch can take up to a minute while '
+        'the server wakes up. Please try again.',
+      );
     } on SocketException {
       _invalidateBase();
       throw ApiException(0, 'Cannot reach ${AppConstants.activeBaseUrl} - is the backend running?');
