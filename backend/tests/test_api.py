@@ -574,3 +574,79 @@ def test_admin_forward_report_to_category_department():
     # audit trail records who sent it and where
     hist = client.get(f"/api/admin/reports/{rid}/history", headers=h).json()
     assert any("Confirmed and sent" in (x.get("note") or "") for x in hist)
+
+
+def test_citizen_completion_flow_with_proof_photo():
+    """Option B workflow: reporter uploads proof -> status becomes
+    "Citizen Confirmed" (admin reviews and resolves), everyone notified."""
+    import uuid
+
+    h = login(ADMIN)
+    c = login(CITIZEN)
+    bystander = login({"email": "asha@demo.com", "password": "Password@123"})
+    cats = client.get("/api/categories").json()
+    suffix = uuid.uuid4().hex[:6]
+
+    # reporter files a problem
+    r = client.post(
+        "/api/reports",
+        data={
+            "category_id": str(cats[0]["id"]),
+            "title": f"Completion flow check {suffix}",
+            "description": "Streetlight area drain - to be repaired then verified.",
+            "latitude": "17.4300",
+            "longitude": "78.4700",
+            "location_address": "Ameerpet, Hyderabad, Telangana",
+        },
+        headers=c,
+    )
+    assert r.status_code == 201, r.text
+    rid = r.json()["id"]
+
+    # admin sends the department -> In Progress
+    f = client.patch(f"/api/admin/reports/{rid}/forward", headers=h)
+    assert f.status_code == 200 and f.json()["status"] == "In Progress"
+
+    proof = {"image": ("proof.png", io.BytesIO(PNG), "image/png")}
+
+    # 1) a bystander cannot declare someone else's work done
+    resp = client.post(f"/api/reports/{rid}/complete", files=proof, headers=bystander)
+    assert resp.status_code == 403
+
+    # 2) proof photo is mandatory
+    resp = client.post(f"/api/reports/{rid}/complete", headers=c)
+    assert resp.status_code == 422, "missing photo must be rejected"
+
+    # 3) reporter uploads the proof
+    resp = client.post(
+        f"/api/reports/{rid}/complete",
+        files=proof,
+        data={"comment": "Drain cleared, water flowing again"},
+        headers=c,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["status"] == "Citizen Confirmed"
+    assert len(body["images"]) >= 1, "proof photo attached to the report"
+
+    # 4) admin was notified to review, reporter got a receipt
+    notes = client.get("/api/notifications", headers=h).json()
+    assert any("completion reported" in (n.get("title") or "").lower() for n in notes)
+    mine = client.get("/api/notifications", headers=c).json()
+    assert any("completion submitted" in (n.get("title") or "").lower() for n in mine)
+
+    # 5) cannot complete twice (status is no longer In Progress)
+    resp = client.post(f"/api/reports/{rid}/complete", files=proof, headers=c)
+    assert resp.status_code == 409
+
+    # 6) admin reviews the photo and resolves
+    s = client.patch(
+        f"/api/admin/reports/{rid}/status", json={"status": "Resolved"}, headers=h
+    )
+    assert s.status_code == 200 and s.json()["status"] == "Resolved"
+
+    # 7) audit trail contains the citizen's completion step
+    hist = client.get(f"/api/admin/reports/{rid}/history", headers=h).json()
+    assert any(
+        "Citizen marked the work as completed" in (x.get("note") or "") for x in hist
+    )

@@ -39,6 +39,7 @@ class ReportStatus(str, enum.Enum):
     SUBMITTED = "Submitted"
     UNDER_REVIEW = "Under Review"
     IN_PROGRESS = "In Progress"
+    CITIZEN_CONFIRMED = "Citizen Confirmed"  # reporter uploaded proof the work is done
     RESOLVED = "Resolved"
     REJECTED = "Rejected"
 

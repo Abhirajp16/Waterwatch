@@ -1,4 +1,5 @@
 import 'package:flutter_map/flutter_map.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -44,6 +45,163 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
     super.initState();
     _report = widget.initialReport;
     _load();
+  }
+
+  bool _completing = false;
+
+  // ------------------------------------------- work completion (option B)
+  Future<String?> _pickProof(ImageSource source) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 80,
+        maxWidth: 1400,
+      );
+      return picked?.path;
+    } catch (e) {
+      if (mounted) {
+        showAppSnack(context, 'Could not select a photo. Please try again.',
+            error: true);
+      }
+      return null;
+    }
+  }
+
+  /// Bottom sheet: pick the proof photo + optional comment, then submit.
+  Future<void> _openCompleteSheet() async {
+    final commentCtrl = TextEditingController();
+    String? proofPath;
+
+    final result = await showModalBottomSheet<({String path, String comment})>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheet) => Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.verified_user, color: AppColors.success),
+                  SizedBox(width: 8),
+                  Text('Mark work as completed', style: AppText.title),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Upload a photo of the fixed problem as proof. The authority '
+                'reviews it and resolves the report.',
+                style: AppText.caption,
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final p = await _pickProof(ImageSource.camera);
+                        if (p != null) setSheet(() => proofPath = p);
+                      },
+                      icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                      label: const Text('Camera'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final p = await _pickProof(ImageSource.gallery);
+                        if (p != null) setSheet(() => proofPath = p);
+                      },
+                      icon: const Icon(Icons.photo_library_outlined, size: 18),
+                      label: const Text('Gallery'),
+                    ),
+                  ),
+                ],
+              ),
+              if (proofPath != null) ...[
+                const SizedBox(height: 10),
+                const Row(
+                  children: [
+                    Icon(Icons.check_circle,
+                        color: AppColors.success, size: 18),
+                    SizedBox(width: 6),
+                    Expanded(child: Text('Photo attached', style: AppText.caption)),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: commentCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText:
+                      'Optional comment (e.g. drain cleared, water flowing)',
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: proofPath == null
+                      ? null
+                      : () => Navigator.of(sheetCtx).pop(
+                            (path: proofPath!, comment: commentCtrl.text),
+                          ),
+                  icon: const Icon(Icons.upload_rounded),
+                  label: const Text('Submit proof'),
+                ),
+              ),
+              if (proofPath == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('A proof photo is required', style: AppText.caption),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    commentCtrl.dispose();
+
+    if (result != null) await _submitCompletion(result.path, result.comment);
+  }
+
+  Future<void> _submitCompletion(String path, String comment) async {
+    setState(() => _completing = true);
+    try {
+      await ReportService(ApiClient.instance).complete(
+        widget.reportId,
+        imagePath: path,
+        comment: comment.trim().isEmpty ? null : comment.trim(),
+      );
+      if (!mounted) return;
+      setState(() => _completing = false);
+      showAppSnack(context, 'Proof sent to the authority for review ✔');
+      await _load(); // refresh report + timeline
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _completing = false);
+      showAppSnack(context, e.message, error: true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _completing = false);
+      showAppSnack(
+        context,
+        'Could not submit the proof. Check your connection and try again.',
+        error: true,
+      );
+    }
   }
 
   Future<void> _load() async {
@@ -145,6 +303,97 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
       default:
         return Icons.water_drop;
     }
+  }
+
+  /// Green call-to-action shown while work is In Progress on the user's
+  /// own report: tap -> proof photo sheet -> status becomes Citizen Confirmed.
+  Widget _completeCallToAction() {
+    const teal = Color(0xFF00897B);
+    return Material(
+      color: teal.withValues(alpha: 0.07),
+      borderRadius: AppRadius.card,
+      child: InkWell(
+        borderRadius: AppRadius.card,
+        onTap: _completing ? null : _openCompleteSheet,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.card,
+            border: Border.all(color: teal.withValues(alpha: 0.45)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.verified_user, color: teal),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _completing ? 'Sending proof…' : 'Work completed?',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: teal,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Upload a photo of the fixed problem for the authority '
+                      'to verify',
+                      style: AppText.caption,
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: teal),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Teal banner once the proof is uploaded, waiting for admin review.
+  Widget _awaitingReviewBanner() {
+    const teal = Color(0xFF00897B);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: teal.withValues(alpha: 0.07),
+        borderRadius: AppRadius.card,
+        border: Border.all(color: teal.withValues(alpha: 0.45)),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.hourglass_top, color: teal, size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Proof sent for review',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: teal,
+                    fontSize: 14.5,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'The authority is verifying your photo and will resolve the '
+                  'report shortly.',
+                  style: TextStyle(fontSize: 12.5, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   String _timeLabel(String iso) {
@@ -259,6 +508,16 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
             const SizedBox(height: 6),
             Text('${r.reportCode}  ·  ${r.dateLabel}', style: AppText.caption),
             const SizedBox(height: 16),
+
+            // ------------------------------------ work completed (own report)
+            if (_isOwnReport && r.status == ReportStatus.inProgress) ...[
+              _completeCallToAction(),
+              const SizedBox(height: 14),
+            ],
+            if (_isOwnReport && r.status == ReportStatus.citizenConfirmed) ...[
+              _awaitingReviewBanner(),
+              const SizedBox(height: 14),
+            ],
 
             // ---------------------------------------------- location
             _card(

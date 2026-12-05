@@ -104,6 +104,23 @@ class ReportService {
     return Report.fromJson(body as Map<String, dynamic>);
   }
 
+  /// Reporter declares the work finished, attaching a proof photo.
+  /// Moves the report to "Citizen Confirmed" for admin review (option B).
+  Future<Report> complete(
+    int reportId, {
+    required String imagePath,
+    String? comment,
+  }) async {
+    final body = await _api.postMultipart(
+      '/api/reports/$reportId/complete',
+      fields: {
+        if (comment != null && comment.isNotEmpty) 'comment': comment,
+      },
+      filePath: imagePath,
+    );
+    return Report.fromJson(body as Map<String, dynamic>);
+  }
+
   Future<Report> unconfirm(int reportId) async {
     final body = await _api.delete('/api/reports/$reportId/confirm');
     return Report.fromJson(body as Map<String, dynamic>);

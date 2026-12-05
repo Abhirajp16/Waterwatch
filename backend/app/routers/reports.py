@@ -16,6 +16,7 @@ from ..models import (
     ReportImage,
     ReportStatus,
     User,
+    UserRole,
     WaterReport,
 )
 from ..schemas import ConfirmIn, ConfirmationOut, ReportCreateIn, ReportOut
@@ -377,6 +378,98 @@ def unconfirm_report(
 def list_confirmations(report_id: int, db: Session = Depends(get_db)):
     report = _get_report(db, report_id)
     return [confirmation_out(c) for c in report.confirmations]
+
+
+@router.post("/{report_id}/complete", response_model=ReportOut)
+async def complete_report(
+    report_id: int,
+    image: UploadFile = File(...),
+    comment: str | None = Form(default=None),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Reporter declares the work finished, attaching a proof photo.
+
+    Workflow (option B): the department has been sent (status In Progress),
+    the reporter uploads a photo of the fixed problem -> status moves to
+    "Citizen Confirmed" and every admin is notified to review the proof and
+    resolve the report. Only the reporter may do this, and only while the
+    report is In Progress.
+    """
+    report = _get_report(db, report_id)
+
+    if report.user_id != user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Only the reporter can mark this report as completed",
+        )
+    if report.status != ReportStatus.IN_PROGRESS:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"This report is '{report.status.value}' - it can only be marked "
+                "as completed while work is In Progress."
+            ),
+        )
+    if image is None or not image.filename:
+        raise HTTPException(
+            status_code=400,
+            detail="A completion photo is required as proof of the work done",
+        )
+
+    # Magic-byte validated (raises 415 for unsupported formats)
+    meta = storage.save_upload(image)
+    db.add(ReportImage(report_id=report.id, **meta))
+
+    old = report.status
+    report.status = ReportStatus.CITIZEN_CONFIRMED
+    note = "Citizen marked the work as completed"
+    if comment and comment.strip():
+        note += f": {comment.strip()}"
+
+    db.add(
+        ReportHistory(
+            report_id=report.id,
+            actor_user_id=user.id,
+            old_status=old.value,
+            new_status=report.status.value,
+            note=note,
+        )
+    )
+
+    # 1) every admin gets a review task
+    admins = (
+        db.query(User)
+        .filter(User.role == UserRole.ADMIN, User.is_active.isnot(False))
+        .all()
+    )
+    for admin in admins:
+        notify(
+            db,
+            user_id=admin.id,
+            title=f"Work completion reported: {report.report_code}",
+            body=(
+                f"{user.full_name} says the work on '{report.title}' is done - "
+                "review the proof photo and resolve."
+            ),
+            ntype="STATUS_CHANGED",
+            report_id=report.id,
+        )
+    # 2) reporter gets a receipt
+    notify(
+        db,
+        user_id=report.user_id,
+        title="Completion submitted for review ✔",
+        body=(
+            f"Your proof photo for {report.report_code} was sent to the "
+            "admin for verification."
+        ),
+        ntype="STATUS_CHANGED",
+        report_id=report.id,
+    )
+
+    db.commit()
+    return report_out(_get_report(db, report_id))
 
 
 @router.get("/{report_id}/history", response_model=list[dict])

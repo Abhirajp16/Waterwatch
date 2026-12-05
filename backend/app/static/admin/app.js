@@ -3,14 +3,17 @@
   "use strict";
 
   const API = "/api";
-  const STATUSES = ["Submitted", "Under Review", "In Progress", "Resolved", "Rejected"];
+  const STATUSES = ["Submitted", "Under Review", "In Progress", "Citizen Confirmed", "Resolved", "Rejected"];
   const STATUS_COLOR = {
     Submitted: "#64798d",
     "Under Review": "#f2a33c",
     "In Progress": "#1565c0",
+    "Citizen Confirmed": "#7b1fa2",
     Resolved: "#2e9e5b",
     Rejected: "#e5484d",
   };
+  // Statuses that still need an admin decision
+  const PENDING_STATUSES = ["Submitted", "Under Review", "In Progress", "Citizen Confirmed"];
 
   const state = {
     token: sessionStorage.getItem("ww_token") || null,
@@ -195,7 +198,7 @@
 
   function renderStats(dash, reports) {
     const s = dash.summary || {};
-    const pending = STATUSES.slice(0, 3)
+    const pending = PENDING_STATUSES
       .map((st) => (dash.by_status || []).find((x) => x.status === st)?.count || 0)
       .reduce((a, b) => a + b, 0);
     const avg = s.avg_resolution_hours;
@@ -522,9 +525,7 @@
   async function updateNavBadge() {
     try {
       const all = state.reports.length ? state.reports : await api("/admin/reports");
-      const pending = all.filter((r) =>
-        ["Submitted", "Under Review", "In Progress"].includes(r.status)
-      ).length;
+      const pending = all.filter((r) => PENDING_STATUSES.includes(r.status)).length;
       const el = $("#nav-report-badge");
       el.textContent = pending;
       el.classList.toggle("hidden", pending === 0);
@@ -551,13 +552,26 @@
         api(`/reports/${id}/confirmations`).catch(() => []),
       ]);
       const cur = r || (await api(`/admin/reports?q=${encodeURIComponent("")}`)).find((x) => x.id === id);
-      const photo = cur?.images?.[0]?.url;
+      const imgs = cur.images || [];
+      const photo = imgs[0]?.url;
+      // The reporter's proof photo is the most recently uploaded image
+      const awaitingReview = cur.status === "Citizen Confirmed";
+      const proofUrl = awaitingReview && imgs.length > 1 ? imgs[imgs.length - 1].url : null;
       $("#rm-body").innerHTML = `
         ${photo ? `<img class="detail-photo" src="${esc(photo)}" alt="Report photo"
              onerror="this.style.display='none'"/>` : ""}
+        ${awaitingReview && photo && !proofUrl
+          ? `<div class="muted small" style="margin-top:5px">📷 Completion proof uploaded by the reporter</div>`
+          : ""}
+        ${proofUrl ? `<div style="margin-top:14px">
+             <img class="detail-photo" src="${esc(proofUrl)}" alt="Completion proof"
+                  onerror="this.style.display='none'"/>
+             <div class="muted small" style="margin-top:5px">📷 Completion proof uploaded by the reporter - review, then Resolve</div>
+           </div>` : ""}
         <div style="display:flex;gap:8px;align-items:center;margin-top:${photo ? "14px" : "0"};flex-wrap:wrap">
           <span class="code">${esc(cur.report_code)}</span>${badge(cur.status)}
           ${cur.is_verified ? '<span class="badge badge-Resolved">✓ verified</span>' : ""}
+          ${awaitingReview ? '<span class="badge badge-Citizen-Confirmed">📷 proof to review</span>' : ""}
         </div>
         <h3 style="margin-top:10px">${esc(cur.title)}</h3>
         <p class="muted" style="margin-top:6px;line-height:1.55">${esc(cur.description)}</p>

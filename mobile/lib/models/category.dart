@@ -63,10 +63,18 @@ class ReportStatus {
   static const submitted = 'Submitted';
   static const underReview = 'Under Review';
   static const inProgress = 'In Progress';
+  static const citizenConfirmed = 'Citizen Confirmed';
   static const resolved = 'Resolved';
   static const rejected = 'Rejected';
 
-  static const all = [submitted, underReview, inProgress, resolved, rejected];
+  static const all = [
+    submitted,
+    underReview,
+    inProgress,
+    citizenConfirmed,
+    resolved,
+    rejected,
+  ];
 
   static Color colorOf(String status) {
     switch (status) {
@@ -76,6 +84,8 @@ class ReportStatus {
         return const Color(0xFFF57F17);
       case inProgress:
         return const Color(0xFF8E24AA);
+      case citizenConfirmed:
+        return const Color(0xFF00897B);
       case resolved:
         return const Color(0xFF43A047);
       case rejected:
@@ -93,6 +103,8 @@ class ReportStatus {
         return Icons.search;
       case inProgress:
         return Icons.engineering;
+      case citizenConfirmed:
+        return Icons.verified_user;
       case resolved:
         return Icons.check_circle;
       case rejected:

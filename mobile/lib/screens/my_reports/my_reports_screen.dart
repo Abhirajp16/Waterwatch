@@ -78,7 +78,8 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
       .where((r) =>
           r.status == ReportStatus.submitted ||
           r.status == ReportStatus.underReview ||
-          r.status == ReportStatus.inProgress)
+          r.status == ReportStatus.inProgress ||
+          r.status == ReportStatus.citizenConfirmed)
       .length;
 
   // ------------------------------------------------------------------ build

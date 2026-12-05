@@ -223,6 +223,7 @@ td .title-cell .sub { font-weight: 400; color: var(--muted); font-size: 12px; ma
 .badge-Submitted      { background: #eef2f6; color: #48607a; }
 .badge-Under-Review   { background: #fff4e0; color: #b97a13; }
 .badge-In-Progress    { background: #e8f1fe; color: #1565c0; }
+.badge-Citizen-Confirmed { background: #f3e8fd; color: #7b1fa2; }
 .badge-Resolved       { background: #e5f7ec; color: #2e9e5b; }
 .badge-Rejected       { background: #fdecec; color: #e5484d; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
