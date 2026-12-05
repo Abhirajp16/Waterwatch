@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WaterWatch · Admin Dashboard</title>
+  <link rel="stylesheet" href="/admin/app.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💧</text></svg>" />
+</head>
+<body>
+
+  <!-- ============================================================ LOGIN -->
+  <section id="login-view" class="login-view">
+    <div class="login-card">
+      <div class="login-logo">💧</div>
+      <h1>WaterWatch</h1>
+      <p class="muted">Administrator dashboard · Community Water Problem Mapping</p>
+
+      <form id="login-form" autocomplete="off">
+        <label for="login-email">Email address</label>
+        <input id="login-email" type="email" required placeholder="admin@demo.com" />
+
+        <label for="login-password">Password</label>
+        <input id="login-password" type="password" required placeholder="••••••••" />
+
+        <div id="login-error" class="form-error hidden"></div>
+
+        <button id="login-btn" class="btn btn-primary btn-block" type="submit">Log in</button>
+      </form>
+
+      <div class="demo-note">
+        <strong>DEMO ACCOUNT</strong>
+        admin@demo.com &nbsp;/&nbsp; Admin@123
+      </div>
+    </div>
+  </section>
+
+  <!-- =============================================================== APP -->
+  <div id="app-view" class="app hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <span class="brand-icon">💧</span>
+        <span class="brand-text">WaterWatch<em>Admin</em></span>
+      </div>
+
+      <nav id="nav">
+        <a href="#/overview"  data-view="overview"  class="nav-item active">
+          <span class="nav-ico">▤</span> Overview
+        </a>
+        <a href="#/reports"   data-view="reports"   class="nav-item">
+          <span class="nav-ico">⚑</span> Reports
+          <span id="nav-report-badge" class="nav-badge hidden">0</span>
+        </a>
+        <a href="#/users"     data-view="users"     class="nav-item">
+          <span class="nav-ico">👤</span> Citizens
+        </a>
+        <a href="#/departments" data-view="departments" class="nav-item">
+          <span class="nav-ico">🏢</span> Departments
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div id="db-badge" class="db-badge">…</div>
+        <div class="muted small">v1.0.0</div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <button id="menu-toggle" class="icon-btn" title="Menu">☰</button>
+        <h1 id="page-title">Overview</h1>
+        <div class="topbar-right">
+          <span id="admin-name" class="admin-name"></span>
+          <button id="logout-btn" class="btn btn-ghost">Log out</button>
+        </div>
+      </header>
+
+      <main id="content" class="content"></main>
+    </div>
+  </div>
+
+  <!-- ============================================================ MODALS -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div id="modal" class="modal" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/admin/app.js"></script>
+</body>
+</html>

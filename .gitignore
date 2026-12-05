@@ -1,0 +1,45 @@
+# --- Python / backend ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# --- Secrets & local config ---
+.env
+.env.*
+!.env.example
+
+# --- Database & uploads (never commit demo data / user photos) ---
+*.db
+*.sqlite
+*.sqlite3
+backend/uploads/
+uploads/
+
+# --- SSH / deploy keys ---
+deploy/oracle_key
+deploy/*.pem
+*.key
+
+# --- Flutter / Android ---
+mobile/build/
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/pubspec.lock
+**/gradle-wrapper.jar
+mobile/android/local.properties
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/.cxx/
+*.apk
+*.aab
+
+# --- IDE / OS ---
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
