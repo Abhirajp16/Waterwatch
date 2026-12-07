@@ -21,3 +21,7 @@ services:
         generateValue: true
       - key: MAX_UPLOAD_MB
         value: "8"
+      # 30 days: there is no refresh-token flow, so a short life would
+      # force every phone to re-login daily (401 -> app returns to login).
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "43200"

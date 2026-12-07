@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../core/api_client.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
+import '../services/auth_service.dart';
 import 'home/home_shell.dart';
 import 'welcome_screen.dart';
 
@@ -26,9 +28,29 @@ class _SplashScreenState extends State<SplashScreen> {
     super.initState();
     final session = context.read<SessionManager>();
     _ready = Future.wait([
-      session.restore(),
+      // Restore the saved session, then immediately ask the server whether
+      // the token is still good (runs in parallel with the brand delay). A
+      // rejected token is dropped by ApiClient/SessionManager, so routing
+      // lands straight on the welcome screen instead of erroring on Home.
+      session.restore().then((_) => _verifySession(session)),
       Future<void>.delayed(const Duration(milliseconds: 1200)),
     ]);
+  }
+
+  /// Best-effort check of the restored token via GET /auth/me.
+  Future<void> _verifySession(SessionManager session) async {
+    if (!session.isLoggedIn) return; // no saved session - nothing to check
+    try {
+      await AuthService(ApiClient.instance)
+          .me()
+          .timeout(const Duration(seconds: 10));
+    } on ApiException {
+      // 401 already wiped the session; other API errors are left for Home.
+    } on TimeoutException {
+      // Backend waking up / offline - don't block the splash, Home waits.
+    } catch (_) {
+      // Never let session verification break startup routing.
+    }
   }
 
   Future<void> _decide(SessionManager session) async {

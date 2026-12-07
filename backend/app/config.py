@@ -30,7 +30,7 @@ class Settings:
 
     # --- Security ---
     SECRET_KEY = os.getenv("SECRET_KEY", "change-me-in-production-use-openssl-rand-hex-32")
-    ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", str(60 * 24)))
+    ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", str(60 * 24 * 30)))
     ALGORITHM = os.getenv("ALGORITHM", "HS256")
 
     # --- SAP HANA Cloud -------------------------------------------------
