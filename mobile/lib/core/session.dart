@@ -9,8 +9,22 @@ import 'constants.dart';
 
 /// Holds the logged-in user for the whole app (ChangeNotifier + Provider).
 class SessionManager extends ChangeNotifier {
+  SessionManager() {
+    // The server rejected our saved JWT (expired, or its SECRET_KEY
+    // changed since login). Wipe the local session so the app shell
+    // bounces back to the welcome/login screen instead of showing
+    // "Invalid token" on every screen.
+    ApiClient.instance.onUnauthorized = _onUnauthorized;
+  }
+
   User? _user;
   bool _restored = false;
+
+  void _onUnauthorized() {
+    if (_user == null) return; // already logged out (parallel 401s)
+    _user = null;
+    notifyListeners();
+  }
 
   User? get user => _user;
   bool get isLoggedIn => _user != null;

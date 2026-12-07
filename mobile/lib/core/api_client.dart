@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,6 +28,21 @@ class ApiClient {
   String? _token;
   String? get token => _token;
 
+  /// Called when the backend rejects the token we sent (401 on an
+  /// authenticated request) - i.e. the saved session is no longer valid
+  /// (expired, or the server's SECRET_KEY changed since login).
+  /// SessionManager hooks this to wipe the session and return to login.
+  void Function()? onUnauthorized;
+
+  /// HTTP client used for every request. Tests swap in a MockClient
+  /// (package:http/testing) to simulate server responses offline.
+  http.Client _client = http.Client();
+
+  @visibleForTesting
+  set testClient(http.Client? client) {
+    _client = client ?? http.Client();
+  }
+
   // ------------------------------------------------------------ base URL
   bool _resolvedBase = false;
 
@@ -39,7 +55,7 @@ class ApiClient {
     if (_resolvedBase) return;
     for (final base in AppConstants.apiBaseCandidates) {
       try {
-        final res = await http
+        final res = await _client
             .get(Uri.parse('$base/health'))
             .timeout(const Duration(seconds: 4));
         if (res.statusCode == 200) {
@@ -131,10 +147,10 @@ class ApiClient {
   Future<dynamic> get(String path, {Map<String, dynamic>? query, bool auth = true}) async {
     await _ensureBase();
     try {
-      final res = await http
+      final res = await _client
           .get(_uri(path, query), headers: _headers(auth: auth))
           .timeout(const Duration(seconds: 60));
-      return _handle(res);
+      return _handle(res, auth: auth);
     } on TimeoutException {
       _invalidateBase();
       throw ApiException(
@@ -158,14 +174,14 @@ class ApiClient {
   }) async {
     await _ensureBase();
     try {
-      final res = await http
+      final res = await _client
           .post(
             _uri(path, query),
             headers: _headers(auth: auth),
             body: jsonEncode(body ?? {}),
           )
           .timeout(const Duration(seconds: 60));
-      return _handle(res);
+      return _handle(res, auth: auth);
     } on TimeoutException {
       _invalidateBase();
       throw ApiException(
@@ -184,10 +200,10 @@ class ApiClient {
   Future<dynamic> put(String path, {Object? body, bool auth = true}) async {
     await _ensureBase();
     try {
-      final res = await http
+      final res = await _client
           .put(_uri(path), headers: _headers(auth: auth), body: jsonEncode(body ?? {}))
           .timeout(const Duration(seconds: 60));
-      return _handle(res);
+      return _handle(res, auth: auth);
     } on TimeoutException {
       _invalidateBase();
       throw ApiException(
@@ -206,10 +222,10 @@ class ApiClient {
   Future<dynamic> patch(String path, {Object? body, bool auth = true}) async {
     await _ensureBase();
     try {
-      final res = await http
+      final res = await _client
           .patch(_uri(path), headers: _headers(auth: auth), body: jsonEncode(body ?? {}))
           .timeout(const Duration(seconds: 60));
-      return _handle(res);
+      return _handle(res, auth: auth);
     } on TimeoutException {
       _invalidateBase();
       throw ApiException(
@@ -228,10 +244,10 @@ class ApiClient {
   Future<dynamic> delete(String path, {Map<String, dynamic>? query, bool auth = true}) async {
     await _ensureBase();
     try {
-      final res = await http
+      final res = await _client
           .delete(_uri(path, query), headers: _headers(auth: auth))
           .timeout(const Duration(seconds: 60));
-      return _handle(res);
+      return _handle(res, auth: auth);
     } on TimeoutException {
       _invalidateBase();
       throw ApiException(
@@ -280,7 +296,7 @@ class ApiClient {
       final streamed =
           await req.send().timeout(const Duration(seconds: 60));
       final res = await http.Response.fromStream(streamed);
-      return _handle(res);
+      return _handle(res, auth: auth);
     } on TimeoutException {
       _invalidateBase();
       throw ApiException(0, 'Upload timed out. Please try again.');
@@ -292,12 +308,17 @@ class ApiClient {
     }
   }
 
-  dynamic _handle(http.Response res) {
+  dynamic _handle(http.Response res, {bool auth = true}) {
     final body = _decode(res);
     if (res.statusCode >= 200 && res.statusCode < 300) return body;
-    if (res.statusCode == 401) {
-      // Token expired/invalid - force re-login on next screen
-      // (kept simple: caller shows message; UI clears session)
+    if (res.statusCode == 401 && auth && _token != null) {
+      // The saved JWT was rejected (expired, or the server's SECRET_KEY
+      // changed since we logged in). Drop it now so we never loop on a
+      // dead token: the session is wiped and the app returns to the
+      // welcome/login screen instead of showing "Invalid token" forever.
+      unawaited(clearToken());
+      onUnauthorized?.call();
+      throw ApiException(401, 'Your session has expired. Please log in again.');
     }
     throw ApiException(res.statusCode, _messageOf(body, res.statusCode));
   }

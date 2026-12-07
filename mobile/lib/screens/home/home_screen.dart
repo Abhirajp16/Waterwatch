@@ -30,6 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Report> _recent = [];
   int _unread = 0;
   String? _error;
+  int? _errorStatus;
   bool _loading = true;
 
   @override
@@ -42,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _errorStatus = null;
     });
     final reports = ReportService(ApiClient.instance);
     final notifs = NotificationService(ApiClient.instance);
@@ -56,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _unread = res[2] as int;
     } on ApiException catch (e) {
       _error = e.message;
+      _errorStatus = e.statusCode;
     } catch (_) {
       _error = 'Could not load the dashboard. Is the backend running?';
     } finally {
@@ -92,9 +95,12 @@ class _HomeScreenState extends State<HomeScreen> {
       return const FullLoader(message: 'Loading your dashboard…');
     }
     if (_error != null) {
+      // 401 is not a connectivity problem - the session is gone and the
+      // shell is about to bounce us back to the login screen.
+      final expired = _errorStatus == 401;
       return EmptyState(
-        icon: Icons.cloud_off,
-        title: 'Cannot reach the server',
+        icon: expired ? Icons.lock_outline : Icons.cloud_off,
+        title: expired ? 'Session expired' : 'Cannot reach the server',
         subtitle: _error,
         action: ElevatedButton.icon(
           onPressed: _load,

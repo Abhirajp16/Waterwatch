@@ -8,6 +8,7 @@ import '../my_reports/my_reports_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../profile/profile_screen.dart';
 import '../report/report_form_screen.dart';
+import '../welcome_screen.dart';
 import 'home_screen.dart';
 
 /// App shell with the 5-tab bottom navigation bar.
@@ -22,12 +23,37 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  bool _redirecting = false;
 
   static const _titles = ['WaterWatch', 'Problem Map', 'Report', 'My Reports', 'Profile'];
 
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionManager>();
+
+    // The session was invalidated by the server (401) or logged out from
+    // elsewhere - leave for the welcome screen instead of showing errors.
+    if (!session.isLoggedIn) {
+      if (!_redirecting) {
+        _redirecting = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final messenger = ScaffoldMessenger.of(context);
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute<void>(builder: (_) => const WelcomeScreen()),
+            (route) => false,
+          );
+          messenger
+            ..clearSnackBars()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('Your session has expired. Please log in again.'),
+              ),
+            );
+        });
+      }
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
 
     return Scaffold(
       appBar: AppBar(
